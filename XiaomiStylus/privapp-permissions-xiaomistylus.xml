@@ -11,5 +11,6 @@
         <permission name="android.permission.OVERRIDE_COMPAT_CHANGE_CONFIG" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
         <permission name="android.permission.MANAGE_NOTIFICATIONS" />
+        <permission name="android.permission.STATUS_BAR" />
     </privapp-permissions>
 </permissions>

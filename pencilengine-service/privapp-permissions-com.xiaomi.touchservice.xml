@@ -4,5 +4,6 @@
     <privapp-permissions package="com.xiaomi.touchservice">
         <permission name="android.permission.REAL_GET_TASKS" />
         <permission name="android.permission.WRITE_SECURE_SETTINGS" />
+        <permission name="android.permission.READ_FRAME_BUFFER" />
     </privapp-permissions>
 </permissions>
