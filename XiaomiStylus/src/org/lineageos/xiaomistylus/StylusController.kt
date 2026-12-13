@@ -106,8 +106,10 @@ class StylusController(context: Context, handler: Handler) : AutoCloseable {
         override fun onInputDeviceChanged(id: Int) = updatePenInput(id)
         override fun onInputDeviceRemoved(id: Int) {
             penInputs.remove(id)?.let {
-                touchClient.setMode(20, it)
-                Settings.Secure.putInt(context.contentResolver, "setting_stylus_version", 0)
+                if (penInputs.isEmpty()) {
+                    touchClient.setMode(20, it)
+                    Settings.Secure.putInt(context.contentResolver, "setting_stylus_version", 0)
+                }
             }
         }
     }

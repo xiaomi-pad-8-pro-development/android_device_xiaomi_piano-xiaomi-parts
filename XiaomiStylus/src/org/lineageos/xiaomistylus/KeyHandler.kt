@@ -189,7 +189,7 @@ class KeyHandler(private val context: Context) : DeviceKeyHandler {
         handler.post { handleEventOnMain(eventIdentity, effectiveSetting, stylusType) }
         val virtualLaserKey = event.keyCode == KeyEvent.KEYCODE_BUTTON_7 && stylusType == 8 &&
             hasVirtualLaserLease(event.device)
-        return if (consumeUp || (readAction(setting) == StylusSettingsContract.Action.LASER ||
+        return if (consumeUp || (readAction(effectiveSetting) == StylusSettingsContract.Action.LASER ||
                 virtualLaserKey) && stylusType in setOf(3, 8) && PenLaserController.isAvailable(context))
             null else event
     }

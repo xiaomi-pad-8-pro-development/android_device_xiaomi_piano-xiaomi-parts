@@ -61,12 +61,14 @@ internal class PenSwipe(private val context: Context) {
             source = InputDevice.SOURCE_TOUCHSCREEN
         }
 
-    private fun inject(event: InputEvent) {
+    private fun inject(event: MotionEvent) {
         try {
             context.getSystemService(InputManager::class.java)?.injectInputEvent(event,
                 InputManager.INJECT_INPUT_EVENT_MODE_ASYNC)
         } catch (exception: RuntimeException) {
             Log.w(TAG, "Cannot inject the pen gesture", exception)
+        } finally {
+            event.recycle()
         }
     }
 

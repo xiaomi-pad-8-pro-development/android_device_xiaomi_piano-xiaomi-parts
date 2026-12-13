@@ -74,7 +74,7 @@ class ThermalProfileSwitcher {
         } catch (RuntimeException e) {
             Log.w(TAG, "Cannot read the app in front", e);
         }
-        set(isGame(top) ? GAME : CAMERA_APPS.contains(top) ? CAMERA : "");
+        set(isGame(top) ? GAME : (top != null && CAMERA_APPS.contains(top)) ? CAMERA : "");
     }
 
     private boolean isGame(String packageName) {

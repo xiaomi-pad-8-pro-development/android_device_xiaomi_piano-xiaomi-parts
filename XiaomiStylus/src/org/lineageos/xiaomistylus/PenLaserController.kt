@@ -162,7 +162,7 @@ internal class PenLaserController(private val context: Context, private val hand
         handler.removeCallbacks(stuckKey); handler.removeCallbacks(remove)
         control(false)
         overlay?.let { if (it.isAttachedToWindow) windows.removeViewImmediate(it) }
-        overlay = null; keyDown = false; held = false; virtual = false; mode = 0
+        overlay = null; device = -1; keyDown = false; held = false; virtual = false; mode = 0
         sendMode(false)
     }
     fun close() {
