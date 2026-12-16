@@ -6,6 +6,8 @@ The worker uses nonblocking read and 250 ms polling, bounded discovery/reopen re
 
 XiaomiStylus shares system_app, so the optional policy grants read/open/getattr on hidraw_device to that shared domain, not solely to this package. It grants no write/ioctl access. HID identity filtering happens in the app. A dedicated package/domain would be required for package-isolated policy.
 
-Compatibility remains unproven: source P81 set_mode_long_value explicitly implements mode 15, not mode 1088. The stock HAL/firmware may use another dispatch path. A successful Binder reply alone does not establish pressure support. Verify HID discovery/permissions, mode return, disconnect/reconnect, hover/contact pressure, pen keys/laser and other pen models on piano. The kernel HID filtering patch is separate and has not been imported by this change.
+Stock `OS4.0.6.0.XPYCNXM` binary analysis confirms the dispatch path: `vendor.xiaomi.hw.touchfeature-service` (`ITouchFeature::setModeLongValue`, transaction 8) explicitly intercepts mode `1088` (`0x440`) before the generic `/dev/xiaomi-touch` ioctl and forwards it to `/odm/lib64/libtouchreport.so` (`thp_daemon_cmd_process`) -> `libtouchreport_hal.so` -> `libtouchreport_alg.so` (`stylus_dump_pressure` / `hal_stylus_data_process`), rather than the kernel driver's `set_mode_long_value`.
+
+Runtime validation on device is still required: verify HID discovery/permissions, mode return, disconnect/reconnect, hover/contact pressure, pen keys/laser and other pen models on piano. The kernel HID filtering patch is separate and has not been imported by this change.
 
 No device installation or runtime validation performed for this feature.
