@@ -29,6 +29,10 @@ revert_series() {
 series_applied() {
   local project=$1 p ok=0
   shift
+  if [ "$#" -eq 1 ]; then
+    git -C "$TOP/$project" apply --reverse --check "$1" 2>/dev/null
+    return $?
+  fi
   local index
   index=$(mktemp)
   export GIT_INDEX_FILE=$index
