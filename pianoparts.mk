@@ -9,6 +9,3 @@ PRODUCT_PACKAGES += \
 ifneq ($(filter 36 37,$(PLATFORM_SDK_VERSION)),)
 PRODUCT_PACKAGES += PianoPencilEngine
 endif
-
-# Read-only HID access for the optional pen pressure bridge.
-SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += device/xiaomi/piano-xiaomi-parts/sepolicy/private
