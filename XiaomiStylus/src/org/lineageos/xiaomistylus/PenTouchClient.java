@@ -2,80 +2,71 @@
 package org.lineageos.xiaomistylus;
 
 import android.os.IBinder;
-import android.os.Parcel;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.util.Log;
 
-/** Verified .44 NDK AIDL transactions; independent of the older partial client AIDL. */
+import vendor.xiaomi.hw.touchfeature.ITouchFeature;
+
+/** Stylus client for the stock TouchFeature V1 AIDL HAL. */
 final class PenTouchClient {
-    private static final String DESCRIPTOR = "vendor.xiaomi.hw.touchfeature.ITouchFeature";
-    private IBinder service;
+    private static final String TAG = "PianoStylus";
+    private static final String SERVICE = "vendor.xiaomi.hw.touchfeature.ITouchFeature/default";
+    private static final int TOUCH_ID = 0;
+    private static final int MODE_PEN_FIRMWARE = 22;
+    private static final int MODE_PEN_PRESSURE = 1088;
 
-    boolean setMode(int mode, int value) {
-        return transact(9, mode, value, null);
-    }
+    private ITouchFeature service;
 
-    boolean setFirmware(String revision) {
-        if (revision == null || revision.isEmpty()) return true;
-        return transact(14, 22, 0, revision);
-    }
-
-    synchronized boolean setPressureReport(int[] report) {
-        if (report == null || report.length != 15 || report[0] != 5) return false;
-        Parcel data = Parcel.obtain();
-        Parcel reply = Parcel.obtain();
+    synchronized boolean setMode(int mode, int value) {
+        ITouchFeature hal = getService();
+        if (hal == null) return false;
         try {
-            if (service == null || !service.isBinderAlive()) {
-                service = ServiceManager.checkService(DESCRIPTOR + "/default");
-            }
-            if (service == null) return false;
-            data.writeInterfaceToken(DESCRIPTOR);
-            data.writeInt(0);
-            data.writeInt(1088);
-            data.writeInt(report.length);
-            data.writeIntArray(report);
-            // setModeLongValue is transaction 8 in the stock NDK interface.
-            if (!service.transact(8, data, reply, 0)) return false;
-            reply.readException();
-            return reply.readInt() == 0;
-        } catch (RemoteException | RuntimeException exception) {
-            service = null;
-            Log.w("PianoStylus", "Pressure report transaction failed", exception);
-            return false;
-        } finally {
-            data.recycle();
-            reply.recycle();
-        }
-    }
-
-    private synchronized boolean transact(int transaction, int mode, int value, String text) {
-        Parcel data = Parcel.obtain();
-        Parcel reply = Parcel.obtain();
-        try {
-            if (service == null || !service.isBinderAlive()) {
-                service = ServiceManager.checkService(DESCRIPTOR + "/default");
-            }
-            if (service == null) return false;
-            data.writeInterfaceToken(DESCRIPTOR);
-            data.writeInt(0);
-            data.writeInt(mode);
-            if (text == null) data.writeInt(value); else data.writeString(text);
-            if (!service.transact(transaction, data, reply, 0)) return false;
-            reply.readException();
-            // .44 returns a native mode-set result. Stock ignores the package-name string result.
-            if (text == null && reply.readInt() != 0) {
-                Log.w("PianoStylus", "Touch controller rejected mode " + mode);
+            if (hal.setModeValue(TOUCH_ID, mode, value) != 0) {
+                Log.w(TAG, "Touch controller rejected mode " + mode);
                 return false;
             }
             return true;
         } catch (RemoteException | RuntimeException exception) {
             service = null;
-            Log.w("PianoStylus", "Pen touch transaction failed", exception);
+            Log.w(TAG, "Pen touch mode transaction failed", exception);
             return false;
-        } finally {
-            data.recycle();
-            reply.recycle();
         }
+    }
+
+    synchronized boolean setFirmware(String revision) {
+        if (revision == null || revision.isEmpty()) return true;
+        ITouchFeature hal = getService();
+        if (hal == null) return false;
+        try {
+            // Stock ignores the package-name string result.
+            hal.setModePackageName(TOUCH_ID, MODE_PEN_FIRMWARE, revision);
+            return true;
+        } catch (RemoteException | RuntimeException exception) {
+            service = null;
+            Log.w(TAG, "Pen firmware transaction failed", exception);
+            return false;
+        }
+    }
+
+    synchronized boolean setPressureReport(int[] report) {
+        if (report == null || report.length != 15 || report[0] != 5) return false;
+        ITouchFeature hal = getService();
+        if (hal == null) return false;
+        try {
+            return hal.setModeLongValue(TOUCH_ID, MODE_PEN_PRESSURE, report.length, report) == 0;
+        } catch (RemoteException | RuntimeException exception) {
+            service = null;
+            Log.w(TAG, "Pressure report transaction failed", exception);
+            return false;
+        }
+    }
+
+    private ITouchFeature getService() {
+        if (service == null || !service.asBinder().isBinderAlive()) {
+            IBinder binder = ServiceManager.checkService(SERVICE);
+            service = binder != null ? ITouchFeature.Stub.asInterface(binder) : null;
+        }
+        return service;
     }
 }

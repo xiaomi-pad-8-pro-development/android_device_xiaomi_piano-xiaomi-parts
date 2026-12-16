@@ -26,7 +26,7 @@ final class TouchFeature {
             return false;
         }
         try {
-            service.setTouchMode(TOUCH_ID, mode, value);
+            service.setModeValue(TOUCH_ID, mode, value);
             return true;
         } catch (RemoteException | RuntimeException e) {
             Log.e(TAG, "Failed to set touch mode " + mode, e);

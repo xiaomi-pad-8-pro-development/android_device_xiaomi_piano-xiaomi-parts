@@ -37,7 +37,8 @@ public class DisplayApplication extends Application {
             "vendor.xiaomi.hardware.displayfeature_aidl.IDisplayFeature/default";
     private static final String DISPLAY_FEATURE_DESCRIPTOR =
             "vendor.xiaomi.hardware.displayfeature_aidl.IDisplayFeature";
-    // IDisplayFeature.setFeature(displayId, featureId, value, cookie)
+    // IDisplayFeature.setFeature(displayId, featureId, value, cookie).
+    // Matches stock HyperOS DisplayFeatureManagerWrapper.setFeature() (transaction 7).
     private static final int TRANSACTION_SET_FEATURE = IBinder.FIRST_CALL_TRANSACTION + 6;
     private static final int FEATURE_TRUE_TONE = 32;
     private static final int FEATURE_COLOR_TEMP = 23;
@@ -189,7 +190,7 @@ public class DisplayApplication extends Application {
         }
         try {
             // Surface.ROTATION_* values match the panel's orientation values.
-            touchFeature.setTouchMode(TOUCH_ID, MODE_PANEL_ORIENTATION, rotation);
+            touchFeature.setModeValue(TOUCH_ID, MODE_PANEL_ORIENTATION, rotation);
             mRotation = rotation;
         } catch (RemoteException e) {
             Log.e(TAG, "Failed to set the touch panel orientation", e);
