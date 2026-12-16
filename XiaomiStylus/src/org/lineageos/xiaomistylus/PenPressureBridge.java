@@ -21,7 +21,10 @@ import java.nio.file.Files;
 /** Forward Focus Pen Pro report 5 without consuming its Android input events. */
 final class PenPressureBridge implements InputManager.InputDeviceListener, AutoCloseable {
     private static final String TAG = "PianoPenPressure";
-    private static final String HID_ID = "0005:0022:5081.";
+    private static final String[] HID_IDS = {"0005:0022:5081.", "0005:0022:3281."};
+    private static final int VENDOR_XIAOMI = 0x0022;
+    private static final int PRODUCT_FOCUS_PEN_PRO = 0x5081;
+    private static final int PRODUCT_POCO_FOCUS_PEN_PRO = 0x3281;
     private final InputManager inputs;
     private final Handler handler;
     private final PenTouchClient touch;
@@ -55,8 +58,9 @@ final class PenPressureBridge implements InputManager.InputDeviceListener, AutoC
     private boolean connected() {
         for (int id : inputs.getInputDeviceIds()) {
             InputDevice device = inputs.getInputDevice(id);
-            if (device != null && device.getVendorId() == 0x0022
-                    && device.getProductId() == 0x5081) return true;
+            if (device != null && device.getVendorId() == VENDOR_XIAOMI
+                    && (device.getProductId() == PRODUCT_FOCUS_PEN_PRO
+                            || device.getProductId() == PRODUCT_POCO_FOCUS_PEN_PRO)) return true;
         }
         return false;
     }
@@ -73,7 +77,15 @@ final class PenPressureBridge implements InputManager.InputDeviceListener, AutoC
         if (nodes != null) {
             for (File node : nodes) {
                 try {
-                    if (!Files.readSymbolicLink(node.toPath()).toString().contains(HID_ID)) continue;
+                    String target = Files.readSymbolicLink(node.toPath()).toString();
+                    boolean match = false;
+                    for (String id : HID_IDS) {
+                        if (target.contains(id)) {
+                            match = true;
+                            break;
+                        }
+                    }
+                    if (!match) continue;
                     reader = new Reader("/dev/" + node.getName());
                     new Thread(reader, "PianoPenPressure").start();
                     return;

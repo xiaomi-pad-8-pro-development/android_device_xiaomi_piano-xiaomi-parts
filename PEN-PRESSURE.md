@@ -1,6 +1,6 @@
 # Focus Pen Pro pressure bridge
 
-Adapted from YAAP Pad 8 PenReports. Reads only the hidraw device whose Bluetooth HID identity is 0005:0022:5081, accepts only 15-byte report 5, and forwards unsigned bytes through stock TouchFeature `setModeLongValue` (transaction 8), mode 1088, using the full 14-method V1 `ITouchFeature.aidl` client matching `vendor.xiaomi.hw.touchfeature-V1-ndk.so`.
+Adapted from YAAP Pad 8 PenReports. Reads only the hidraw device whose Bluetooth HID identity is 0005:0022:5081 (Xiaomi Focus Pen Pro) or 0005:0022:3281 (POCO Focus Pen Pro), accepts only 15-byte report 5, and forwards unsigned bytes through stock TouchFeature `setModeLongValue` (transaction 8), mode 1088, using the full 14-method V1 `ITouchFeature.aidl` client matching `vendor.xiaomi.hw.touchfeature-V1-ndk.so`.
 
 The worker uses nonblocking read and 250 ms polling, bounded discovery/reopen retries, and cancellation on input disconnect/controller shutdown. Reader instances own their descriptors and stale readers cannot schedule replacement workers. HAL calls share the existing synchronized client. No firmware or refresh-rate changes.
 
