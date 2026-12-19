@@ -15,10 +15,15 @@ TOP=$(pwd)
 STATE="$TOP/.repo/$NAME-projects"
 
 revert_series() {
-  local project=$1 applied=$2
-  for p in $(ls -r "$applied"/*.patch 2>/dev/null); do
-    git -C "$TOP/$project" apply -R "$p" 2>/dev/null ||
-      echo "$NAME: could not revert $(basename "$p") in $project"
+  local project=$1 applied=$2 p i
+  local patches=("$applied"/*.patch)
+  for ((i=${#patches[@]}-1; i>=0; i--)); do
+    p=${patches[i]}
+    if ! git -C "$TOP/$project" apply -R "$p"; then
+      echo "$NAME: could not revert $(basename "$p") in $project, keeping remaining patches" >&2
+      return 1
+    fi
+    rm -f "$p"
   done
   rm -rf "$applied"
 }
@@ -27,7 +32,7 @@ revert_series() {
 # series is applied only if it reverses newest first. Check that in a scratch
 # index holding the working tree, leaving the files alone.
 series_applied() {
-  local project=$1 p ok=0
+  local project=$1 p i ok=0
   shift
   if [ "$#" -eq 1 ]; then
     git -C "$TOP/$project" apply --reverse --check "$1" 2>/dev/null
@@ -35,14 +40,14 @@ series_applied() {
   fi
   local index
   index=$(mktemp)
-  export GIT_INDEX_FILE=$index
+  local -x GIT_INDEX_FILE=$index
   git -C "$TOP/$project" read-tree HEAD &&
     git -C "$TOP/$project" add -A . || ok=1
-  for p in $(printf '%s\n' "$@" | sort -r); do
+  for ((i=$#; i>0; i--)); do
+    p=${!i}
     [ "$ok" = 0 ] || break
     git -C "$TOP/$project" apply --cached --reverse "$p" 2>/dev/null || ok=1
   done
-  unset GIT_INDEX_FILE
   rm -f "$index"
   return $ok
 }

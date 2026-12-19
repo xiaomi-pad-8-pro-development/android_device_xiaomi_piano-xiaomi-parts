@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 
 tree = Path(__file__).resolve()
 candidate = tree.parents[2] / "piano"
+if not candidate.is_dir():
+    candidate = tree.parents[2] / "android_device_xiaomi_piano"
 workspace = tree.parents[4] / "device/xiaomi/piano"
 root = Path(os.environ.get("PIANO_DEVICE_TREE", candidate if candidate.is_dir() else workspace))
 private = root / "sepolicy/system_ext/private"
