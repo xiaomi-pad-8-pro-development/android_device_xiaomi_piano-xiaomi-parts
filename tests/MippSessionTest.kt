@@ -8,6 +8,14 @@ private fun ByteArray.hex() = joinToString("") { "%02x".format(it.toInt() and 25
 
 fun main() {
     checkPenUEvents()
+    for (id in listOf(0x5081, 0x3281)) {
+        check(XiaomiStylusDevice.modelName(34, id) == R.string.pen_model_focus_pen_pro)
+    }
+    for (id in listOf(0x4d80, 0x3280)) {
+        check(XiaomiStylusDevice.modelName(34, id) == R.string.pen_model_focus_pen)
+    }
+    check(XiaomiStylusDevice.modelName(1, 0x5081) == null)
+    check(XiaomiStylusDevice.modelName(34, null) == null)
     for ((product, type) in listOf(19840 to 3, 12928 to 3, 20609 to 8, 12929 to 8,
         20867 to 9, 20868 to 9, 20869 to 10, 20870 to 11)) {
         check(XiaomiStylusDevice.typeOf(android.view.InputDevice(34, product)) == type)
