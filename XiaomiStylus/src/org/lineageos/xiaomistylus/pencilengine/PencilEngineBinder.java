@@ -22,6 +22,7 @@ import java.util.Objects;
  */
 public final class PencilEngineBinder extends Binder {
     private static final String NOTES = "com.miui.notes";
+    private static final String CANVAS = "com.miui.creation";
 
     public interface Backend {
         /** Optional authoritative package resolution for a legacy unnamed registration. */
@@ -48,9 +49,13 @@ public final class PencilEngineBinder extends Binder {
                         == PackageManager.SIGNATURE_MATCH) {
                     return true;
                 }
-                // Xiaomi Notes is preinstalled with its own key, not the platform
-                // key. Trust only the system copy, never a user-installed package.
-                return uidOwnsPackage(caller.uid, NOTES) && isPreinstalled(NOTES);
+                // Xiaomi Notes and Mi Canvas are preinstalled with their own keys,
+                // not the platform key. Trust only the system copies, never a
+                // user-installed package.
+                for (String name : new String[] {NOTES, CANVAS}) {
+                    if (uidOwnsPackage(caller.uid, name) && isPreinstalled(name)) return true;
+                }
+                return false;
             }
             private boolean isPreinstalled(String name) {
                 try {

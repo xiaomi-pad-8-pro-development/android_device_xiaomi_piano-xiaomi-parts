@@ -30,9 +30,11 @@ public class PencilEngineBinderTest {
  try{register(new Token(),null);throw new AssertionError();}catch(SecurityException ok){checks++;}
  Parcel legacy=data();legacy.writeStrongBinder(new Token());binder.transact(1,legacy,Parcel.obtain(),0);
  check(trigger(2,1)==0);check(trigger(2,0)==0);binder.close();
- for(boolean system:new boolean[]{true,false}){
-  binder=new PencilEngineBinder(new PackageManager(){public int checkSignatures(int a,int b){return -1;}public String[] getPackagesForUid(int u){return new String[]{"com.miui.notes"};}public ApplicationInfo getApplicationInfo(String n,int f){ApplicationInfo i=new ApplicationInfo();i.flags=system?ApplicationInfo.FLAG_SYSTEM:0;return i;}},new PencilEngineBinder.Backend(){public boolean supports(int f){return true;}public boolean apply(PencilEngineRegistry.Caller c,long l,PencilEngineRegistry.Action a){return true;}});
-  try{register(new Token(),"com.miui.notes");check(system);}catch(SecurityException rejected){check(!system);}
+ for(String pkg:new String[]{"com.miui.notes","com.miui.creation","com.example.other"})for(boolean system:new boolean[]{true,false}){
+  final String owner=pkg;
+  binder=new PencilEngineBinder(new PackageManager(){public int checkSignatures(int a,int b){return -1;}public String[] getPackagesForUid(int u){return new String[]{owner};}public ApplicationInfo getApplicationInfo(String n,int f){ApplicationInfo i=new ApplicationInfo();i.flags=system?ApplicationInfo.FLAG_SYSTEM:0;return i;}},new PencilEngineBinder.Backend(){public boolean supports(int f){return true;}public boolean apply(PencilEngineRegistry.Caller c,long l,PencilEngineRegistry.Action a){return true;}});
+  boolean allowed=system&&!owner.equals("com.example.other");
+  try{register(new Token(),owner);check(allowed);}catch(SecurityException rejected){check(!allowed);}
   binder.close();
  }
  System.out.println(checks+" Binder transport fixture checks passed; not Android runtime proof");
