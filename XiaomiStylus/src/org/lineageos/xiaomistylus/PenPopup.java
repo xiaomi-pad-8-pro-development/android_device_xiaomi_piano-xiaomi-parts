@@ -98,6 +98,9 @@ class PenPopup {
     // Moves the whole window, so the card is never clipped by its own bounds.
     private void slideTo(int y, boolean remove) {
         if (mAnimator != null) {
+            // cancel() also ends the animation: a slide out must not remove the
+            // window that show() is about to reuse.
+            mAnimator.removeAllListeners();
             mAnimator.cancel();
         }
         mAnimator = ValueAnimator.ofInt(mParams.y, y);
