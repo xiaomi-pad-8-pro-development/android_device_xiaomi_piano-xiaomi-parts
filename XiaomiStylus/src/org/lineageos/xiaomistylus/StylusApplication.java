@@ -19,6 +19,5 @@ public class StylusApplication extends Application {
         new StylusController(this, handler).start();
         new StylusAppModeController(this, handler, touchFeature::setTouchMode).start();
         new StylusConnectionMode(this, handler, touchFeature::setTouchMode).start();
-        new ThermalProfileSwitcher(this, handler).start();
     }
 }

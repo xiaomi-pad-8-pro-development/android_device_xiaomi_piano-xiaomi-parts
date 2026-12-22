@@ -13,6 +13,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.database.ContentObserver;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -46,6 +47,11 @@ class StylusAppModeController {
     private static final int MODE_STYLUS_GAME = 33;
     private static final int MODE_STYLUS_PAINT = 36;
 
+    private static final String NOTES = "com.miui.notes";
+    // The engine takes a beat older than two seconds as a dead backend.
+    private static final long HEARTBEAT_IDLE_MS = 1000L;
+    private static final long HEARTBEAT_REQUESTED_MS = 500L;
+
     interface TouchModeSetter {
         boolean setTouchMode(int mode, int value);
     }
@@ -54,11 +60,13 @@ class StylusAppModeController {
     private final TouchModeSetter mSetter;
     private final Context mContext;
     private final PowerManager mPower;
+    private final ThermalProfileSwitcher mThermalProfile;
     private final SharedPreferences mPenStatus;
     private final PencilEnginePosturePolicy mPosturePolicy =
             new PencilEnginePosturePolicy();
     private final Set<String> mGames = new HashSet<>();
     private final Set<String> mPaintApps = new HashSet<>();
+    private String mFrontPackage;
     private Boolean mGame;
     private Boolean mPaint;
     private boolean mStarted;
@@ -67,8 +75,11 @@ class StylusAppModeController {
     private boolean mPostureHalReady;
     private final Runnable mLeaseRefresh = new Runnable() {
         @Override public void run() {
+            // Each beat makes Android rewrite its settings file, so only beat
+            // while the engine can need it.
+            long next = HEARTBEAT_IDLE_MS;
             try {
-                refreshPosture();
+                next = updatePosture();
             } catch (RuntimeException unavailable) {
                 Log.w(TAG, "Posture state unavailable; clearing mode", unavailable);
                 mPostureHalReady = false;
@@ -76,7 +87,8 @@ class StylusAppModeController {
                 try { mSetter.setTouchMode(PencilEnginePosturePolicy.TOUCH_MODE, 0); }
                 catch (RuntimeException denied) { Log.w(TAG, "Cannot clear posture mode", denied); }
             } finally {
-                mHandler.postDelayed(this, 500);
+                mHandler.removeCallbacks(this);
+                if (next > 0) mHandler.postDelayed(this, next);
             }
         }
     };
@@ -119,6 +131,7 @@ class StylusAppModeController {
         mHandler = handler;
         mSetter = setter;
         mPower = mContext.getSystemService(PowerManager.class);
+        mThermalProfile = new ThermalProfileSwitcher(mContext);
         mPenStatus = mContext.createDeviceProtectedStorageContext()
                 .getSharedPreferences("stylus_status", Context.MODE_PRIVATE);
     }
@@ -127,12 +140,24 @@ class StylusAppModeController {
         mHandler.post(this::refreshPosture);
     }
 
+    /** Applies the posture state now and restarts or stops the heartbeat. */
+    private void refreshPosture() {
+        mLeaseRefresh.run();
+    }
+
     void start() {
         if (mStarted) return;
         // Engine clients remain supported when the optional game/app list is absent.
         loadConfig();
         mStarted = true;
         mPenStatus.registerOnSharedPreferenceChangeListener(mPenListener);
+        mContext.getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(PencilEngineLease.POSTURE), false,
+                new ContentObserver(mHandler) {
+                    @Override public void onChange(boolean selfChange) {
+                        refreshPosture();
+                    }
+                });
         IntentFilter screen = new IntentFilter();
         screen.addAction(Intent.ACTION_SCREEN_ON);
         screen.addAction(Intent.ACTION_SCREEN_OFF);
@@ -151,7 +176,6 @@ class StylusAppModeController {
             Log.e(TAG, "Failed to watch the app in front", e);
         }
         refreshTopTask();
-        mHandler.post(mLeaseRefresh);
     }
 
     private void refreshTopTask() {
@@ -168,15 +192,16 @@ class StylusAppModeController {
         }
     }
 
-    private void refreshPosture() {
-        if (!mStarted) return;
+    /** Returns the delay to the next heartbeat, or 0 when none is needed. */
+    private long updatePosture() {
+        if (!mStarted) return 0;
         int boot = Settings.Global.getInt(mContext.getContentResolver(),
                 Settings.Global.BOOT_COUNT, -1);
         boolean consumerReady = boot >= 0 && mScreenWatchRegistered && mTaskWatchRegistered
                 && ActivityManager.getCurrentUser() == mContext.getUserId();
         boolean clientRequested = false;
         try {
-            int uid = mContext.getPackageManager().getPackageUid("com.miui.notes", 0);
+            int uid = mContext.getPackageManager().getPackageUid(NOTES, 0);
             clientRequested = consumerReady && PencilEngineLease.accepts(
                     Settings.Secure.getString(mContext.getContentResolver(), PencilEngineLease.POSTURE),
                     boot, uid, SystemClock.elapsedRealtime());
@@ -195,8 +220,10 @@ class StylusAppModeController {
             mPostureHalReady = mSetter.setTouchMode(PencilEnginePosturePolicy.TOUCH_MODE, requested);
             if (!mPostureHalReady) mPosturePolicy.invalidate();
         }
+        boolean beat = consumerReady && PencilEnginePosturePolicy.needsHeartbeat(
+                ready, interactive, clientRequested, NOTES.equals(mFrontPackage));
         try {
-            if (consumerReady && mPostureHalReady) {
+            if (beat && mPostureHalReady) {
                 // Advertise only after a real HAL transaction, never merely app startup.
                 Settings.Global.putInt(mContext.getContentResolver(), PencilEngineLease.POSTURE_READY, boot);
                 Settings.Global.putLong(mContext.getContentResolver(),
@@ -205,6 +232,8 @@ class StylusAppModeController {
         } catch (RuntimeException denied) {
             Log.w(TAG, "Cannot publish PencilEngine posture readiness", denied);
         }
+        if (!beat) return 0;
+        return clientRequested ? HEARTBEAT_REQUESTED_MS : HEARTBEAT_IDLE_MS;
     }
 
     private boolean loadConfig() {
@@ -233,6 +262,8 @@ class StylusAppModeController {
     }
 
     private void update(String packageName) {
+        mFrontPackage = packageName;
+        mThermalProfile.update(packageName);
         // Like stock, only tell the panel when a result changes.
         boolean game = mGames.contains(packageName);
         if (mGame == null || mGame != game) {

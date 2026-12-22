@@ -14,6 +14,16 @@ public final class PencilEnginePosturePolicy {
         return wanted ? 1 : 0;
     }
 
+    /**
+     * Whether the engine must see this backend as alive. Notes drops posture
+     * for good when a beat is missing during a request, so a request keeps it
+     * going even with the screen off.
+     */
+    public static boolean needsHeartbeat(boolean penReady, boolean interactive,
+            boolean clientRequested, boolean notesInFront) {
+        return clientRequested || (interactive && (penReady || notesInFront));
+    }
+
     public void invalidate() {
         lastRequested = null;
     }

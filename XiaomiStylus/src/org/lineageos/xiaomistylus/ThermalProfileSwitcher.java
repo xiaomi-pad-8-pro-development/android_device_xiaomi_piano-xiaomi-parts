@@ -4,19 +4,13 @@
 
 package org.lineageos.xiaomistylus;
 
-import android.app.ActivityManager;
-import android.app.ActivityTaskManager;
-import android.app.TaskStackListener;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.os.Handler;
-import android.os.RemoteException;
 import android.os.SystemProperties;
 import android.util.Log;
 
-import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -36,45 +30,19 @@ class ThermalProfileSwitcher {
             "com.google.android.GoogleCamera");
 
     private final Context mContext;
-    private final Handler mHandler;
+    private String mFrontPackage;
     private String mProfile;
 
-    private final Runnable mRefresh = this::refresh;
-
-    private final TaskStackListener mListener = new TaskStackListener() {
-        @Override
-        public void onTaskStackChanged() {
-            mHandler.removeCallbacks(mRefresh);
-            mHandler.postDelayed(mRefresh, 300L);
-        }
-    };
-
-    ThermalProfileSwitcher(Context context, Handler handler) {
-        mContext = context.getApplicationContext();
-        mHandler = handler;
+    ThermalProfileSwitcher(Context context) {
+        mContext = context;
     }
 
-    void start() {
-        try {
-            ActivityTaskManager.getService().registerTaskStackListener(mListener);
-        } catch (RemoteException | RuntimeException e) {
-            Log.e(TAG, "Cannot watch the app in front", e);
-            return;
-        }
-        refresh();
-    }
-
-    private void refresh() {
-        String top = null;
-        try {
-            List<ActivityManager.RunningTaskInfo> tasks =
-                    mContext.getSystemService(ActivityManager.class).getRunningTasks(1);
-            ComponentName c = tasks.isEmpty() ? null : tasks.get(0).topActivity;
-            top = c == null ? null : c.getPackageName();
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Cannot read the app in front", e);
-        }
-        set(isGame(top) ? GAME : (top != null && CAMERA_APPS.contains(top)) ? CAMERA : "");
+    /** Called with the app in front, or null when it is unknown. */
+    void update(String packageName) {
+        if (mProfile != null && Objects.equals(packageName, mFrontPackage)) return;
+        mFrontPackage = packageName;
+        set(isGame(packageName) ? GAME
+                : (packageName != null && CAMERA_APPS.contains(packageName)) ? CAMERA : "");
     }
 
     private boolean isGame(String packageName) {
