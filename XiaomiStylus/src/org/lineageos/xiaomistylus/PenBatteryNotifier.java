@@ -17,6 +17,7 @@ import android.os.UEventObserver;
 import android.util.Log;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Like HyperOS, shows the stylus battery popup when the pen snaps onto the
@@ -51,6 +52,13 @@ class PenBatteryNotifier extends BroadcastReceiver {
     private static final String CHANNEL_ID = "pen_battery";
     private static final int NOTIFICATION_ID = 1;
     private static final int LOW_LEVEL = 20;
+
+    // Whole words only: "OpenRun" headphones are not a pen.
+    private static final Pattern PEN_NAME =
+            Pattern.compile("\\b(pen|stylus)\\b", Pattern.CASE_INSENSITIVE);
+    // Bluetooth Class of Device, peripheral minor bits 5-2: digital pen.
+    private static final int PERIPHERAL_TYPE_MASK = 0x3C;
+    private static final int PERIPHERAL_TYPE_PEN = 0x1C;
 
     private final Context mContext;
     private final NotificationManager mNotificationManager;
@@ -150,17 +158,15 @@ class PenBatteryNotifier extends BroadcastReceiver {
             return true;
         }
         try {
-            // Third-party styluses: match by name, or by the pointing device class.
+            // Third-party styluses: match by name, or by the digital pen class.
             String name = device.getName();
-            if (name != null) {
-                String lower = name.toLowerCase(Locale.ROOT);
-                if (lower.contains("pen") || lower.contains("stylus")) {
-                    return true;
-                }
+            if (name != null && PEN_NAME.matcher(name).find()) {
+                return true;
             }
             BluetoothClass btClass = device.getBluetoothClass();
             return btClass != null
-                    && btClass.getDeviceClass() == BluetoothClass.Device.PERIPHERAL_POINTING;
+                    && btClass.getMajorDeviceClass() == BluetoothClass.Device.Major.PERIPHERAL
+                    && (btClass.getDeviceClass() & PERIPHERAL_TYPE_MASK) == PERIPHERAL_TYPE_PEN;
         } catch (SecurityException e) {
             Log.e(TAG, "Cannot read the Bluetooth device name", e);
             return false;
