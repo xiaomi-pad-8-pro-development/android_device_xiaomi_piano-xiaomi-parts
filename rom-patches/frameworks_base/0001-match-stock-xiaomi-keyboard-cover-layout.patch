@@ -1,12 +1,38 @@
 diff --git a/services/core/java/com/android/server/input/KeyboardLayoutManager.java b/services/core/java/com/android/server/input/KeyboardLayoutManager.java
+index 109b862..ce68890 100644
 --- a/services/core/java/com/android/server/input/KeyboardLayoutManager.java
 +++ b/services/core/java/com/android/server/input/KeyboardLayoutManager.java
-@@ -778,7 +778,47 @@
+@@ -587,6 +587,11 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+                     : imeInfo.mImeSubtype.getCanonicalizedLanguageTag();
+         }
+ 
++        // Stock offers every layout on its covers, except in CTS mode.
++        final boolean skipLanguageFilter = !isXiaomiKeyboardLayoutCompatibilityMode()
++                && isXiaomiKeyboard(keyboardIdentifier.mIdentifier.getVendorId(),
++                        keyboardIdentifier.mIdentifier.getProductId());
++
+         visitAllKeyboardLayouts(new KeyboardLayoutVisitor() {
+             boolean mDeviceSpecificLayoutAvailable;
+ 
+@@ -605,8 +610,8 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
+                     }
+                     potentialLayouts.add(layout);
+                 } else if (layout.getVendorId() == -1 && layout.getProductId() == -1
+-                        && !mDeviceSpecificLayoutAvailable && isLayoutCompatibleWithLanguageTag(
+-                        layout, imeLanguageTag)) {
++                        && !mDeviceSpecificLayoutAvailable && (skipLanguageFilter
++                        || isLayoutCompatibleWithLanguageTag(layout, imeLanguageTag))) {
+                     potentialLayouts.add(layout);
+                 } else if (layout.getDescriptor().equals(userSelectedLayout)) {
+                     potentialLayouts.add(layout);
+@@ -779,7 +784,53 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
              return new KeyboardLayoutSelectionResult(layoutDesc,
                      LAYOUT_SELECTION_CRITERIA_VIRTUAL_KEYBOARD);
          }
 -        return FAILED;
-+        return getXiaomiFallbackLayout(subtype);
++        return isXiaomiKeyboard(keyboardIdentifier.mIdentifier.getVendorId(),
++                keyboardIdentifier.mIdentifier.getProductId())
++                ? getXiaomiFallbackLayout(subtype) : FAILED;
 +    }
 +
 +    /** The stock .44 compatibility stub disables default selection during CTS mode. */
@@ -39,10 +65,14 @@ diff --git a/services/core/java/com/android/server/input/KeyboardLayoutManager.j
 +        if (device == null) {
 +            return false;
 +        }
-+        final int vendorId = device.getVendorId();
-+        final int productId = device.getProductId();
-+        // Stock InputManagerServiceStubImpl's mirror HID, BLE/IIC and USB IDs.
-+        // Do not suppress third-party keyboards or every 0x15d9 device.
++        return isXiaomiKeyboard(device.getVendorId(), device.getProductId());
++    }
++
++    /**
++     * Stock InputManagerServiceStubImpl's mirror HID, BLE/IIC and USB IDs. Other
++     * keyboards, and other 0x15d9 devices, keep the AOSP behavior.
++     */
++    private static boolean isXiaomiKeyboard(int vendorId, int productId) {
 +        return (vendorId == 5593 && productId >= 161 && productId <= 164)
 +                || (vendorId == 10007 && productId == 25719)
 +                || (vendorId == 48897 && productId == 64)
@@ -50,10 +80,7 @@ diff --git a/services/core/java/com/android/server/input/KeyboardLayoutManager.j
      }
  
      @Nullable
-@@ -911,7 +951,12 @@
-         for (int i = 0; i < mConfiguredKeyboards.size(); i++) {
-             int deviceId = mConfiguredKeyboards.keyAt(i);
-             KeyboardConfiguration config = mConfiguredKeyboards.valueAt(i);
+@@ -857,6 +908,11 @@ class KeyboardLayoutManager implements InputManager.InputDeviceListener {
              if (isVirtualDevice(deviceId)) {
                  continue;
              }
@@ -63,13 +90,5 @@ diff --git a/services/core/java/com/android/server/input/KeyboardLayoutManager.j
 +                continue;
 +            }
              // If we have a keyboard with no selected layouts, we should always show missing
-@@ -1103,5 +1148,8 @@
-     private static boolean isLayoutCompatibleWithLanguageTag(KeyboardLayout layout,
-             @NonNull String languageTag) {
-         LocaleList layoutLocales = layout.getLocales();
--        if (layoutLocales.isEmpty() || TextUtils.isEmpty(languageTag)) {
-+        // Stock skips language/script filtering in normal mode, but CTS mode
-+        // goes through the original compatibility check for all keyboards.
-+        if (!isXiaomiKeyboardLayoutCompatibilityMode() || layoutLocales.isEmpty()
-+                || TextUtils.isEmpty(languageTag)) {
-             // KCM file doesn't have an associated language tag. This can be from
+             // layout notification even if there are other keyboards that are configured properly.
+             if (!config.hasConfiguredLayouts()) {
