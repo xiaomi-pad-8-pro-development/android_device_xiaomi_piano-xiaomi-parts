@@ -1,3 +1,8 @@
+# Left behind by vendorsetup.sh when a ROM change did not apply.
+ifneq ($(wildcard device/xiaomi/piano-xiaomi-parts/.incomplete),)
+$(error piano-xiaomi-parts: ROM changes are incomplete. Source build/envsetup.sh again and fix its errors)
+endif
+
 # The Xiaomi apps: display features, pen, keyboard cover and bypass charging.
 PRODUCT_SOONG_NAMESPACES += device/xiaomi/piano-xiaomi-parts
 PRODUCT_PACKAGES += \
