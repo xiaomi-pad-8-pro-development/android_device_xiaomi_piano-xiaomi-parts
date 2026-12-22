@@ -52,11 +52,23 @@ final class PenRefreshRate {
                 editor.putString(key, Settings.System.getString(mResolver, key));
                 Settings.System.putString(mResolver, key, PEN_REFRESH_RATE);
             } else {
-                Settings.System.putString(mResolver, key, mPrefs.getString(key, null));
+                // A limit the user changed while the pen was out is theirs to keep.
+                if (isPenRate(Settings.System.getString(mResolver, key))) {
+                    Settings.System.putString(mResolver, key, mPrefs.getString(key, null));
+                }
                 editor.remove(key);
             }
         }
         editor.putBoolean(PREF_PINNED, pinned).commit();
         Log.i(TAG, (pinned ? "Pinned" : "Released") + " the refresh rate for the pen");
+    }
+
+    private static boolean isPenRate(String value) {
+        try {
+            return value != null
+                    && Float.parseFloat(value) == Float.parseFloat(PEN_REFRESH_RATE);
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }
