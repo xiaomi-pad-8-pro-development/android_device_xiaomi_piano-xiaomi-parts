@@ -60,6 +60,7 @@ public final class PadKeyboardManager implements KeyboardTransport.Listener {
     // Stock keeps the keyboard awake while the screen is on.
     private static final long KEEP_AWAKE_MS = 12000;
     private static final long CAPS_POLL_MS = 500;
+    private static final long QUERY_RETRY_MS = 2000;
 
     // Keyboard types that have a touchpad (and a backlight).
     private static boolean hasTouchpad(byte type) {
@@ -148,6 +149,7 @@ public final class PadKeyboardManager implements KeyboardTransport.Listener {
     private Boolean mLastCaps;
     private File mCapsLed;
 
+    private final Runnable mQueryMcu = this::queryMcu;
     private final Runnable mKeepAwake = new Runnable() {
         @Override
         public void run() {
@@ -298,14 +300,20 @@ public final class PadKeyboardManager implements KeyboardTransport.Listener {
             Log.i(TAG, "Initial keyboard hall tablet mode: " + mInTabletMode);
         });
         mHandler.post(this::applyInputDeviceState);
-        mHandler.post(() -> {
-            if (!mTransport.connect()) {
-                return;
-            }
-            // Like stock at boot: ask the MCU for the cover state and its version.
-            mTransport.send(KeyboardProtocol.checkMcuStatus());
-            mTransport.send(KeyboardProtocol.getVersion(KeyboardProtocol.ADDRESS_MCU));
-        });
+        mTransport.setServiceDiedCallback(() -> queryMcu());
+        mHandler.post(mQueryMcu);
+    }
+
+    // Like stock at boot: ask the MCU for the cover state and its version. The
+    // HAL may register after this app starts, and the keys stay disabled until
+    // the MCU has answered, so ask again until onReply() sees the status.
+    private void queryMcu() {
+        mHandler.removeCallbacks(mQueryMcu);
+        mHandler.postDelayed(mQueryMcu, QUERY_RETRY_MS);
+        if (!mTransport.connect() || !mTransport.send(KeyboardProtocol.checkMcuStatus())) {
+            return;
+        }
+        mTransport.send(KeyboardProtocol.getVersion(KeyboardProtocol.ADDRESS_MCU));
     }
 
     public void addListener(Listener listener) {
@@ -564,6 +572,7 @@ public final class PadKeyboardManager implements KeyboardTransport.Listener {
         switch (command) {
             case KeyboardProtocol.CMD_MCU_STATUS:
                 if (reply.length > 18 && reply[7] == 0) {
+                    mHandler.removeCallbacks(mQueryMcu);
                     onStatus(reply);
                 }
                 break;

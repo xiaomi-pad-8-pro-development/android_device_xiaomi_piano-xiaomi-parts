@@ -42,9 +42,12 @@ final class KeyboardTransport {
         void onReply(byte[] reply);
     }
 
+    private static final long SERVICE_DIED_DELAY_MS = 1000;
+
     private final Listener mListener;
     private final Handler mHandler;
     private IBinder mService;
+    private volatile Runnable mServiceDiedCallback;
     private IBinder.DeathRecipient mDeathRecipient;
 
     private final Binder mCallback = new Binder() {
@@ -97,6 +100,11 @@ final class KeyboardTransport {
         return mHandler;
     }
 
+    /** Runs on the transport's handler after the HAL has died. */
+    void setServiceDiedCallback(Runnable callback) {
+        mServiceDiedCallback = callback;
+    }
+
     /** Connects to the HAL and registers the reply callback. */
     synchronized boolean connect() {
         if (mService != null) {
@@ -118,16 +126,14 @@ final class KeyboardTransport {
             }
             reply.readException();
             IBinder.DeathRecipient recipient = () -> {
+                Log.w(TAG, "Keyboard nanoapp service died");
                 synchronized (KeyboardTransport.this) {
-                    if (mService != service) {
-                        return;
+                    // send() may have noticed first and dropped it already.
+                    if (mService == service) {
+                        clearService();
                     }
-                    Log.w(TAG, "Keyboard nanoapp service died");
-                    clearService();
                 }
-                // Re-register the callback if the service has already returned;
-                // later sends retry if it is still unavailable.
-                mHandler.post(() -> connect());
+                notifyServiceDied();
             };
             service.linkToDeath(recipient, 0);
             mService = service;
@@ -140,6 +146,16 @@ final class KeyboardTransport {
         } finally {
             data.recycle();
             reply.recycle();
+        }
+    }
+
+    // Re-registers the callback and asks for the cover state again. Delayed so a
+    // HAL that keeps failing is not asked in a tight loop.
+    private void notifyServiceDied() {
+        Runnable callback = mServiceDiedCallback;
+        if (callback != null) {
+            mHandler.removeCallbacks(callback);
+            mHandler.postDelayed(callback, SERVICE_DIED_DELAY_MS);
         }
     }
 
@@ -173,7 +189,9 @@ final class KeyboardTransport {
             return true;
         } catch (RemoteException | RuntimeException e) {
             Log.e(TAG, "Failed to send a keyboard command", e);
+            // This also drops the death recipient, so report it from here.
             clearService();
+            notifyServiceDied();
             return false;
         } finally {
             data.recycle();
